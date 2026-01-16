@@ -6,10 +6,13 @@ import NewsCard from '@/components/NewsCard';
 import api from '@/lib/api';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { News } from '@/types';
 
 export default function Home() {
-  const [news, setNews] = useState([]);
+  const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
 
   useEffect(() => {
     fetchNews();
@@ -32,13 +35,15 @@ export default function Home() {
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 sm:px-0 mb-6 flex justify-between items-center">
           <h1 className="text-2xl font-semibold text-gray-900">Latest News</h1>
-          <Link
-            href="/news/create"
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            New Post
-          </Link>
+          {user && (
+            <Link
+              href="/news/create"
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              New Post
+            </Link>
+          )}
         </div>
 
         {loading ? (
@@ -47,7 +52,7 @@ export default function Home() {
           </div>
         ) : news.length > 0 ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {news.map((item: any) => (
+            {news.map((item) => (
               <NewsCard key={item._id} news={item} onDelete={fetchNews} />
             ))}
           </div>

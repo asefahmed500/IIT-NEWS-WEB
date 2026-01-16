@@ -9,6 +9,9 @@ import { User, Calendar, ArrowLeft, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
+
+import { News, Comment } from '@/types';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -16,9 +19,9 @@ interface Props {
 
 export default function NewsDetailPage(props: Props) {
   const params = use(props.params);
-  const [news, setNews] = useState<any>(null);
+  const [news, setNews] = useState<News | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const { user } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -35,11 +38,6 @@ export default function NewsDetailPage(props: Props) {
     };
 
     fetchNews();
-    
-    const userStr = localStorage.getItem('currentUser');
-    if (userStr) {
-      setCurrentUser(JSON.parse(userStr));
-    }
   }, [params.id]);
 
   const handleDelete = async () => {
@@ -49,16 +47,19 @@ export default function NewsDetailPage(props: Props) {
       await api.delete(`/news/${params.id}`);
       toast.success('News deleted successfully');
       router.push('/');
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete news');
     }
   };
 
-  const handleCommentAdded = (newComment: any) => {
-    setNews((prev: any) => ({
-      ...prev,
-      comments: [...prev.comments, newComment],
-    }));
+  const handleCommentAdded = (newComment: Comment) => {
+    setNews((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        comments: [...prev.comments, newComment],
+      };
+    });
   };
 
   if (loading) {
@@ -83,7 +84,7 @@ export default function NewsDetailPage(props: Props) {
     );
   }
 
-  const isAuthor = currentUser && currentUser._id === news.authorId;
+  const canEdit = user && (user.id === news.authorId || user.role === 'admin');
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -112,7 +113,7 @@ export default function NewsDetailPage(props: Props) {
                 </div>
               </div>
 
-              {isAuthor && (
+              {canEdit && (
                 <div className="flex space-x-3">
                   <Link
                     href={`/news/${news._id}/edit`}

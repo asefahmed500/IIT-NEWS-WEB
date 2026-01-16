@@ -3,36 +3,18 @@
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Calendar, User, Edit, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
+import { News } from '@/types';
 
 interface NewsCardProps {
-  news: {
-    _id: string;
-    title: string;
-    body: string;
-    authorId: string;
-    authorName: string;
-    createdAt: string;
-    comments: any[];
-  };
+  news: News;
   onDelete?: () => void;
 }
 
 export default function NewsCard({ news, onDelete }: NewsCardProps) {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-
-  useEffect(() => {
-    const userStr = localStorage.getItem('currentUser');
-    if (userStr) {
-      try {
-        setCurrentUser(JSON.parse(userStr));
-      } catch (e) {
-        console.error('Error parsing user', e);
-      }
-    }
-  }, []);
+  const { user } = useAuth();
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.preventDefault(); // Prevent link navigation
@@ -42,12 +24,12 @@ export default function NewsCard({ news, onDelete }: NewsCardProps) {
       await api.delete(`/news/${news._id}`);
       toast.success('News deleted successfully');
       if (onDelete) onDelete();
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete news');
     }
   };
 
-  const isAuthor = currentUser && currentUser._id === news.authorId;
+  const isAuthor = user && (user.id === news.authorId || user.role === 'admin');
 
   return (
     <div className="bg-white overflow-hidden shadow rounded-lg hover:shadow-md transition-shadow duration-200 flex flex-col h-full">

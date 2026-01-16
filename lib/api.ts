@@ -8,26 +8,34 @@ const api = axios.create({
   },
 });
 
-// Request interceptor (add auth token if needed)
-api.interceptors.request.use(
-  (config) => {
-    // Add user ID from localStorage if needed
-    if (typeof window !== 'undefined') {
-      const userStr = localStorage.getItem('currentUser');
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          if (user && user._id) {
-            config.headers['X-User-Id'] = user._id;
-          }
-        } catch (e) {
-          console.error('Error parsing user from localStorage', e);
+// Response interceptor for 401 token expiration
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // If error is 401 and we haven't tried to refresh yet
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        // Attempt to refresh token
+        await axios.post('/api/auth/refresh');
+        
+        // Retry original request
+        return api(originalRequest);
+      } catch (refreshError) {
+        // Refresh failed (token expired or invalid)
+        // Redirect to login or clear state
+        if (typeof window !== 'undefined') {
+           window.location.href = '/login';
         }
+        return Promise.reject(refreshError);
       }
     }
-    return config;
-  },
-  (error) => Promise.reject(error)
+
+    return Promise.reject(error);
+  }
 );
 
 export default api;

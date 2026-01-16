@@ -1,170 +1,172 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import api from '@/lib/api';
+import * as z from 'zod';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { useRouter } from 'next/navigation';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
+  password: z.string().min(1, 'Password is required'),
 });
 
-const registerSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  email: z.string().email('Invalid email address'),
-});
+type LoginFormValues = z.infer<typeof loginSchema>;
 
-type LoginInput = z.infer<typeof loginSchema>;
-type RegisterInput = z.infer<typeof registerSchema>;
+function LoginContent() {
+  const searchParams = useSearchParams();
+  const registered = searchParams.get('registered');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-export default function LoginPage() {
-  const [isRegistering, setIsRegistering] = useState(false);
-  const router = useRouter();
+  // Show toast via side effect in useEffect if needed, or render a message
+  if (registered && !error && !loading) {
+      // Avoid toast loops, just conditional rendering or use useEffect
+  }
 
   const {
-    register: registerLogin,
-    handleSubmit: handleSubmitLogin,
-    formState: { errors: loginErrors, isSubmitting: isLoggingIn },
-  } = useForm<LoginInput>({
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
   });
 
-  const {
-    register: registerRegister,
-    handleSubmit: handleSubmitRegister,
-    formState: { errors: registerErrors, isSubmitting: isRegisteringSubmitting },
-  } = useForm<RegisterInput>({
-    resolver: zodResolver(registerSchema),
-  });
+  const onSubmit = async (data: LoginFormValues) => {
+    setLoading(true);
+    setError(null);
 
-  const onLogin = async (data: LoginInput) => {
     try {
-      const response = await api.get(`/users?email=${data.email}`);
-      localStorage.setItem('currentUser', JSON.stringify(response.data));
-      toast.success(`Welcome back, ${response.data.name}!`);
-      router.push('/');
-    } catch (error: any) {
-      if (error.response?.status === 404) {
-        toast.error('User not found. Please register.');
-        setIsRegistering(true);
-      } else {
-        toast.error('Login failed');
-      }
-    }
-  };
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data),
+      });
 
-  const onRegister = async (data: RegisterInput) => {
-    try {
-      const response = await api.post('/users', data);
-      localStorage.setItem('currentUser', JSON.stringify(response.data));
-      toast.success(`Welcome, ${response.data.name}!`);
-      router.push('/');
-    } catch (error: any) {
-      if (error.response?.status === 409) {
-        toast.error('User already exists. Please login.');
-        setIsRegistering(false);
-      } else {
-        toast.error('Registration failed');
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Login failed');
       }
+
+      const result = await response.json();
+      toast.success(`Welcome back, ${result.user.name}!`);
+      window.location.href = '/'; 
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Login failed';
+      setError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-lg shadow">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            {isRegistering ? 'Create an account' : 'Sign in to your account'}
-          </h2>
-        </div>
-        
-        {isRegistering ? (
-          <form className="mt-8 space-y-6" onSubmit={handleSubmitRegister(onRegister)}>
-            <div className="rounded-md shadow-sm -space-y-px">
-              <div className="mb-4">
-                <label htmlFor="reg-name" className="sr-only">Name</label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  required
-                  className={`appearance-none rounded-none relative block w-full px-3 py-2 border ${registerErrors.name ? 'border-red-300' : 'border-gray-300'} placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm`}
-                  placeholder="Full Name"
-                  {...registerRegister('name')}
-                />
-                {registerErrors.name && (
-                  <p className="text-red-500 text-xs mt-1">{registerErrors.name.message}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="reg-email" className="sr-only">Email address</label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  required
-                  className={`appearance-none rounded-none relative block w-full px-3 py-2 border ${registerErrors.email ? 'border-red-300' : 'border-gray-300'} placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm`}
-                  placeholder="Email address"
-                  {...registerRegister('email')}
-                />
-                {registerErrors.email && (
-                  <p className="text-red-500 text-xs mt-1">{registerErrors.email.message}</p>
-                )}
+    <div className="max-w-md w-full space-y-8">
+      <div>
+        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+          Sign in to your account
+        </h2>
+        <p className="mt-2 text-center text-sm text-gray-600">
+          Or{' '}
+          <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-500">
+            create a new account
+          </Link>
+        </p>
+      </div>
+      <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        {error && (
+          <div className="bg-red-50 border-l-4 border-red-400 p-4">
+            <div className="flex">
+              <div className="ml-3">
+                <p className="text-sm text-red-700">{error}</p>
               </div>
             </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={isRegisteringSubmitting}
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-              >
-                {isRegisteringSubmitting ? 'Creating...' : 'Register'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form className="mt-8 space-y-6" onSubmit={handleSubmitLogin(onLogin)}>
-            <div className="rounded-md shadow-sm -space-y-px">
-              <div>
-                <label htmlFor="login-email" className="sr-only">Email address</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  className={`appearance-none rounded-md relative block w-full px-3 py-2 border ${loginErrors.email ? 'border-red-300' : 'border-gray-300'} placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm`}
-                  placeholder="Email address"
-                  {...registerLogin('email')}
-                />
-                {loginErrors.email && (
-                  <p className="text-red-500 text-xs mt-1">{loginErrors.email.message}</p>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={isLoggingIn}
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-              >
-                {isLoggingIn ? 'Signing in...' : 'Sign in'}
-              </button>
-            </div>
-          </form>
+          </div>
         )}
+        <div className="rounded-md shadow-sm -space-y-px">
+          <div className="mb-4">
+            <label htmlFor="email-address" className="sr-only">
+              Email address
+            </label>
+            <input
+              id="email-address"
+              type="email"
+              autoComplete="email"
+              required
+              className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+              placeholder="Email address"
+              {...register('email')}
+            />
+            {errors.email && (
+              <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>
+            )}
+          </div>
+          <div className="mb-4">
+            <label htmlFor="password" className="sr-only">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+              placeholder="Password"
+              {...register('password')}
+            />
+            {errors.password && (
+              <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>
+            )}
+          </div>
+        </div>
 
-        <div className="text-center">
+        <div>
           <button
-            type="button"
-            className="text-sm text-blue-600 hover:text-blue-500"
-            onClick={() => setIsRegistering(!isRegistering)}
+            type="submit"
+            disabled={loading}
+            className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
           >
-            {isRegistering ? 'Already have an account? Sign in' : "Don't have an account? Register"}
+            {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </div>
-      </div>
+        
+        <div className="text-sm text-center">
+            <Link href="#" onClick={(e) => {
+                e.preventDefault();
+                const email = (document.getElementById('email-address') as HTMLInputElement)?.value;
+                if (!email) {
+                    toast.error('Please enter your email address to reset password');
+                    return;
+                }
+                fetch('/api/auth/forgot-password', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ email })
+                }).then(async res => {
+                    const data = await res.json();
+                    if(data.mockToken) console.log('Mock Token:', data.mockToken);
+                    toast.success('If an account exists, a password reset link has been sent (Check Console for Mock Token)');
+                });
+            }} className="font-medium text-indigo-600 hover:text-indigo-500">
+            Forgot your password?
+            </Link>
+        </div>
+
+      </form>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <Suspense fallback={<div>Loading...</div>}>
+        <LoginContent />
+      </Suspense>
     </div>
   );
 }

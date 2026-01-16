@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IIT News Portal
+
+A full-stack Next.js application with a robust, production-ready JWT authentication system.
+
+## Features
+
+### Authentication & Security
+- **JWT Authentication**: Short-lived Access Tokens (15m) and Long-lived Refresh Tokens (7d).
+- **Secure Storage**: Tokens stored in HTTP-Only, Secure, SameSite=Lax cookies.
+- **Token Rotation**: Refresh tokens are rotated on use to prevent replay attacks.
+- **RBAC**: Role-Based Access Control (Admin vs User).
+- **Middleware**: Edge-compatible middleware for protecting routes and verifying tokens.
+- **Rate Limiting**: Custom in-memory rate limiter (100 reqs/min).
+- **CORS**: Configured for API security.
+- **Audit Logging**: Tracks critical actions (Login, Create News, Delete News) with IP tracking.
+- **Soft Deletes**: News items are soft-deleted to preserve data history.
+- **Password Reset**: Secure forgot/reset password flow (token-based).
+
+### API Endpoints
+
+#### Auth
+- `POST /api/auth/register`: Register new user.
+- `POST /api/auth/login`: Login (returns User object, sets cookies).
+- `POST /api/auth/refresh`: Refresh access token using refresh token cookie.
+- `POST /api/auth/logout`: Logout (clears cookies and DB token).
+- `GET /api/auth/me`: Get current authenticated user.
+- `POST /api/auth/forgot-password`: Request password reset token.
+- `POST /api/auth/reset-password`: Reset password using token.
+
+#### News
+- `GET /api/news`: Public list of news (paginated, searchable).
+- `POST /api/news`: Create news (Auth required).
+- `PATCH /api/news/[id]`: Update news (Auth + Ownership/Admin required).
+- `DELETE /api/news/[id]`: Soft delete news (Auth + Ownership/Admin required).
+- `POST /api/news/[id]/comments`: Add comment (Auth required).
+
+### Tech Stack
+- **Framework**: Next.js 15 (App Router)
+- **Database**: MongoDB (Mongoose)
+- **Validation**: Zod
+- **Auth**: JOSE / JWT
+- **Deployment**: Docker / Docker Compose
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+- Node.js 18+
+- MongoDB
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+### Environment Variables
+Create a `.env.local` file:
+```env
+MONGODB_URI=mongodb://localhost:27017/iitnews
+JWT_SECRET=your_jwt_secret
+REFRESH_SECRET=your_refresh_secret
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Run Locally
+```bash
+npm install
+npm run dev
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Run with Docker
+```bash
+docker-compose up --build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Testing
+Run the linting and build checks:
+```bash
+npm run lint
+npm run build
+```
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run Auth Integration Test:
+```bash
+node scripts/test-auth.mjs
+```

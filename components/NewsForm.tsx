@@ -1,28 +1,31 @@
-'use client';
-
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createNewsSchema, type CreateNewsInput } from '@/lib/validations/news.validation';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { News } from '@/types';
+import { AxiosError } from 'axios';
 
 interface NewsFormProps {
-  initialData?: any;
+  initialData?: Partial<News>;
   isEdit?: boolean;
 }
 
 export default function NewsForm({ initialData, isEdit = false }: NewsFormProps) {
   const router = useRouter();
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const { user } = useAuth();
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: {
+      errors,
+      isSubmitting
+    },
     watch,
-    setValue,
   } = useForm<CreateNewsInput>({
     resolver: zodResolver(createNewsSchema),
     defaultValues: initialData || {},
@@ -31,18 +34,12 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
   const bodyLength = watch('body')?.length || 0;
 
   useEffect(() => {
-    const userStr = localStorage.getItem('currentUser');
-    if (userStr) {
-      const user = JSON.parse(userStr);
-      setCurrentUser(user);
-      if (!isEdit) {
-        setValue('authorId', user._id);
-      }
-    } else {
-      toast.error('You must be logged in to post news');
-      router.push('/login');
+    if (!user) {
+      // Just a simple client-side check, middleware protects the route anyway
+      // toast.error('You must be logged in to post news');
+      // router.push('/login');
     }
-  }, [setValue, isEdit, router]);
+  }, [user, router]);
 
   const onSubmit = async (data: CreateNewsInput) => {
     try {
@@ -55,21 +52,22 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
         toast.success('News created successfully!');
         router.push('/');
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error submitting form', error);
-      toast.error(error.response?.data?.error || 'Failed to submit news');
+      if (error instanceof AxiosError) {
+        toast.error(error.response?.data?.error || 'Failed to submit news');
+      } else {
+        toast.error('Failed to submit news');
+      }
     }
   };
 
-  if (!currentUser) {
-    return null; // or loading
+  if (!user) {
+    return null; // or loading spinner
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 bg-white p-6 rounded-lg shadow">
-      {/* Hidden authorId field */}
-      <input type="hidden" {...register('authorId')} />
-
       <div>
         <label htmlFor="title" className="block text-sm font-medium text-gray-700">
           Title

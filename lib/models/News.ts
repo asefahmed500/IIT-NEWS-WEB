@@ -16,6 +16,7 @@ export interface INews extends Document {
   comments: IComment[];
   createdAt: Date;
   updatedAt: Date;
+  deletedAt?: Date;
 }
 
 const CommentSchema = new Schema<IComment>(
@@ -71,6 +72,10 @@ const NewsSchema = new Schema<INews>(
     comments: {
       type: [CommentSchema],
       default: [],
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
     },
   },
   {

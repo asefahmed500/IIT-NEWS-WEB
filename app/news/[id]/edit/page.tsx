@@ -6,6 +6,9 @@ import NewsForm from '@/components/NewsForm';
 import api from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
+
+import { News } from '@/types';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -13,8 +16,9 @@ interface Props {
 
 export default function EditNewsPage(props: Props) {
   const params = use(props.params);
-  const [news, setNews] = useState<any>(null);
+  const [news, setNews] = useState<News | null>(null);
   const [loading, setLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -22,18 +26,6 @@ export default function EditNewsPage(props: Props) {
       try {
         const response = await api.get(`/news/${params.id}`);
         setNews(response.data);
-        
-        // Check ownership
-        const userStr = localStorage.getItem('currentUser');
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          if (user._id !== response.data.authorId) {
-            toast.error('You are not authorized to edit this post');
-            router.push(`/news/${params.id}`);
-          }
-        } else {
-          router.push('/login');
-        }
       } catch (error) {
         console.error('Failed to fetch news', error);
         toast.error('Failed to load news');
@@ -46,7 +38,24 @@ export default function EditNewsPage(props: Props) {
     fetchNews();
   }, [params.id, router]);
 
-  if (loading) {
+  useEffect(() => {
+    if (loading || authLoading) return;
+
+    if (!user) {
+      toast.error('You must be logged in to edit news');
+      router.push('/login');
+      return;
+    }
+
+    if (news) {
+        if (user.id !== news.authorId && user.role !== 'admin') {
+            toast.error('You are not authorized to edit this post');
+            router.push(`/news/${params.id}`);
+        }
+    }
+  }, [loading, authLoading, user, news, router, params.id]);
+
+  if (loading || authLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>

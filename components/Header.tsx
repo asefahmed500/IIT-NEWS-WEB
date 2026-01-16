@@ -1,33 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { LogOut, User as UserIcon, Newspaper } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Header() {
-  const [user, setUser] = useState<any>(null);
-  const router = useRouter();
-
-  useEffect(() => {
-    // Check localStorage on mount
-    const userStr = localStorage.getItem('currentUser');
-    if (userStr) {
-      try {
-        setUser(JSON.parse(userStr));
-      } catch (e) {
-        console.error('Error parsing user', e);
-      }
-    }
-  }, []);
-
-  const logout = () => {
-    localStorage.removeItem('currentUser');
-    setUser(null);
-    toast.success('Logged out successfully');
-    router.push('/login');
-  };
+  const { user, logout } = useAuth();
 
   return (
     <header className="bg-white shadow-sm">

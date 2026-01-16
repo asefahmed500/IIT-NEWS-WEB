@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { addCommentSchema, type AddCommentInput } from '@/lib/validations/news.validation';
@@ -9,22 +8,17 @@ import toast from 'react-hot-toast';
 import { formatDistanceToNow } from 'date-fns';
 import { User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+import { Comment } from '@/types';
 
 interface CommentSectionProps {
   newsId: string;
-  comments: any[];
-  onCommentAdded: (comment: any) => void;
+  comments: Comment[];
+  onCommentAdded: (comment: Comment) => void;
 }
 
 export default function CommentSection({ newsId, comments, onCommentAdded }: CommentSectionProps) {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-
-  useEffect(() => {
-    const userStr = localStorage.getItem('currentUser');
-    if (userStr) {
-      setCurrentUser(JSON.parse(userStr));
-    }
-  }, []);
+  const { user } = useAuth();
 
   const {
     register,
@@ -36,21 +30,18 @@ export default function CommentSection({ newsId, comments, onCommentAdded }: Com
   });
 
   const onSubmit = async (data: AddCommentInput) => {
-    if (!currentUser) {
+    if (!user) {
       toast.error('You must be logged in to comment');
       return;
     }
 
     try {
-      // Ensure userId is set from currentUser, though zod schema expects it in body
-      // We can merge it here
-      const payload = { ...data, userId: currentUser._id };
-      
-      const response = await api.post(`/news/${newsId}/comments`, payload);
+      // Backend handles userId from token
+      const response = await api.post(`/news/${newsId}/comments`, data);
       onCommentAdded(response.data);
       reset();
       toast.success('Comment added!');
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to add comment', error);
       toast.error('Failed to add comment');
     }
@@ -62,7 +53,7 @@ export default function CommentSection({ newsId, comments, onCommentAdded }: Com
 
       <div className="space-y-6 mb-8">
         {comments.length > 0 ? (
-          comments.map((comment: any) => (
+          comments.map((comment) => (
             <div key={comment.id} className="flex space-x-3">
               <div className="flex-shrink-0">
                 <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center">
@@ -85,9 +76,8 @@ export default function CommentSection({ newsId, comments, onCommentAdded }: Com
         )}
       </div>
 
-      {currentUser ? (
-        <form onSubmit={handleSubmit((data) => onSubmit({ ...data, userId: currentUser._id }))} className="mt-4">
-          <input type="hidden" value={currentUser._id} {...register('userId')} />
+      {user ? (
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-4">
           <div>
             <label htmlFor="comment" className="sr-only">Add a comment</label>
             <textarea
